@@ -187,6 +187,11 @@ def cmd_ncu(args: argparse.Namespace, config: dict) -> int:
     # Which kernels to profile using a regex to handle the mangled names from Numba
     cmd += f' --kernel-name "regex:{kernels}"'
 
+    # How many kernel launches to collect and the number to skip before profiling
+    launch_count = ncu_config.get('launch_count', 1)
+    launch_skip = ncu_config.get('launch_skip', 5)
+    cmd += f' --launch-count {launch_count} --launch-skip {launch_skip}'
+
     if args.force:
         logger.info("Overwriting existing output files.")
         cmd += " --force-overwrite"
