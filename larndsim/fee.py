@@ -63,7 +63,7 @@ def rotate_tile(pixel_id, tile_id):
     return pix_x, pix_y
 
 
-def gen_event_times(nevents, t0=detector.NON_BEAM_EVENT_GAP):
+def gen_event_times(nevents, t0=sim.NON_BEAM_EVENT_OFFSET):
     """
     Generate sequential event times assuming events are uncorrelated
 
@@ -74,9 +74,13 @@ def gen_event_times(nevents, t0=detector.NON_BEAM_EVENT_GAP):
     Returns:
         :obj:`numpy.ndarray`: shape `(nevents,)`, sequential event times [microseconds]
     """
-    event_start_time = cp.random.exponential(scale=detector.EVENT_RATE, size=int(nevents))
-    event_start_time = cp.cumsum(event_start_time)
-    event_start_time += t0
+
+    if not sim.NON_BEAM_FIXED_TIME:
+        event_start_time = cp.random.exponential(scale=sim.NON_BEAM_EVENT_PERIOD, size=int(nevents))
+        event_start_time = cp.cumsum(event_start_time)
+        event_start_time += t0
+    else:
+        event_start_time = cp.arange(nevents) * sim.NON_BEAM_EVENT_PERIOD
 
     return event_start_time
 

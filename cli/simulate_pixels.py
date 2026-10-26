@@ -977,7 +977,7 @@ def run_simulation(input_filename,
     if sim.IS_SPILL_SIM:
         event_times = cp.arange(num_evids) * sim.SPILL_PERIOD
     else:
-        event_times = fee.gen_event_times(num_evids) # change non-beam event time offset with detector.NON_BEAM_EVENT_GAP
+        event_times = fee.gen_event_times(num_evids) # change non-beam event time offset with sim.NON_BEAM_EVENT_OFFSET
 
     # broadcast the event times to vertices
     if input_has_vertices and not sim.IS_SPILL_SIM:

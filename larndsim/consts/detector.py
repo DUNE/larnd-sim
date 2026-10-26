@@ -160,10 +160,6 @@ PACKET_VERSION = 2
 PACKET_TYPE = 0 # 0: LArPix-v2; 1: LArPix-v3
 #: LArPix HDF5 dataset version
 LARPIX_HDF5_VERSION = 2.4 # see larpix-control docs for version descriptions
-#: Average time between events in microseconds
-EVENT_RATE = 100000 # 10Hz
-#: Offset of the non-beam event time in microseconds
-NON_BEAM_EVENT_GAP = 0 # us
 #: Pad the signal range to allow N sigmas of diffusion
 DIFF_N_SIGMAS = 5
 #: Distances of the neighboring pixels to the center pixel
@@ -299,8 +295,6 @@ def set_detector_properties(detprop_file, pixel_file, response_file=None, i_modu
     global LARPIX_HDF5_VERSION
     global PACKET_VERSION
     global PACKET_TYPE
-    global EVENT_RATE
-    global NON_BEAM_EVENT_GAP
     global DIFF_N_SIGMAS
     global NEIGHBORING_PIX_DIST
 
@@ -435,8 +429,6 @@ def set_detector_properties(detprop_file, pixel_file, response_file=None, i_modu
         UNCORRELATED_NOISE_CHARGE = detprop.get('uncorrelated_noise_charge', UNCORRELATED_NOISE_CHARGE)
         DISCRIMINATOR_NOISE = detprop.get('discriminator_noise', DISCRIMINATOR_NOISE)
         LARPIX_VERSION = detprop.get('larpix_version', LARPIX_VERSION)
-        EVENT_RATE = detprop.get('event_rate', EVENT_RATE)
-        NON_BEAM_EVENT_GAP = detprop.get('non_beam_event_gap', NON_BEAM_EVENT_GAP)
 
         if LARPIX_VERSION not in LARPIX_REGISTRY:
             raise ValueError(f"Unknown/invalid larpix_version: {LARPIX_VERSION!r}")

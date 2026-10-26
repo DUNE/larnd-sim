@@ -21,6 +21,13 @@ IS_SPILL_SIM = True
 SPILL_PERIOD = 1.2e6  # units = microseconds
 TRACKS_DSET_NAME = 'segments'
 
+#: Generate a non beam events at a fixed period
+NON_BEAM_FIXED_TIME = False
+#: Average (or fixed) time between events in microseconds for non beam simulation
+NON_BEAM_EVENT_PERIOD = 100000 # 10Hz
+#: Offset of the non-beam event time in microseconds
+NON_BEAM_EVENT_OFFSET = 0 # us
+
 # We mod event IDs by MAX_EVENTS_PER_FILE to get zero-based IDs for indexing
 # purposes; see comments in simulate_pixels.py
 MAX_EVENTS_PER_FILE = 1000
@@ -59,6 +66,9 @@ def set_simulation_properties(simprop_file):
     global MAX_SEGMENT_T0
     global IS_SPILL_SIM
     global SPILL_PERIOD
+    global NON_BEAM_FIXED_TIME
+    global NON_BEAM_EVENT_PERIOD
+    global NON_BEAM_EVENT_OFFSET
     global MAX_EVENTS_PER_FILE
     global TRACKS_DSET_NAME
     global MOD2MOD_VARIATION
@@ -84,6 +94,9 @@ def set_simulation_properties(simprop_file):
     MAX_SEGMENT_T0 = simprop.get('max_segment_t0', MAX_SEGMENT_T0)
     IS_SPILL_SIM = bool(simprop.get('is_spill_sim', IS_SPILL_SIM))
     SPILL_PERIOD = float(simprop.get('spill_period', SPILL_PERIOD))
+    NON_BEAM_FIXED_TIME = bool(simprop.get('non_beam_fixed_time', NON_BEAM_FIXED_TIME))
+    NON_BEAM_EVENT_PERIOD = simprop.get('non_beam_fixed_period', NON_BEAM_EVENT_PERIOD)
+    NON_BEAM_EVENT_OFFSET = simprop.get('non_beam_fixed_offset', NON_BEAM_EVENT_OFFSET)
     MAX_EVENTS_PER_FILE = simprop.get('max_events_per_file', MAX_EVENTS_PER_FILE)
     TRACKS_DSET_NAME = simprop.get('tracks_dset_name', TRACKS_DSET_NAME)
 

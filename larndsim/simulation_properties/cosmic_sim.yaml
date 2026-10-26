@@ -1,8 +1,10 @@
 segment_batch_size: 10000    # track segments
 event_batch_size: 2          # tpcs
 write_batch_size: 1          # batches
-is_spill_sim: 0              # boolean
-event_separator: 'event_id'   # 'eventID'
+is_spill_sim: false          # boolean
+non_beam_fixed_time: false   # generate event times at fixed intervals
+non_beam_event_period: 1e5   # microseconds
+event_separator: 'event_id'  # 'eventID'
 tracks_dset_name: 'segments' # or 'segments'
 max_events_per_file: 10000
 
