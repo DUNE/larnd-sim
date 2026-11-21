@@ -32,7 +32,8 @@ def test_configs():
     for cfg_name,cfg_map in CONFIG_MAP.items():
 
         for key in CONFIG_DIR.keys():
-            if key in ['PIXEL_THRESHOLDS_FILE','PIXEL_PEDESTALS_FILE', 'FARFIELD_PROPERTIES']:
+            if key in ['PIXEL_THRESHOLDS_FILE','PIXEL_PEDESTALS_FILE', 'FARFIELD_PROPERTIES',
+                       'SHUFFLE_THRESHOLDS', 'SHUFFLE_GAINS', 'SHUFFLE_PEDESTALS']:
                 # Don't throw an error for optional keys
                 continue
             if not key in cfg_map.keys():

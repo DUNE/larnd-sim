@@ -79,11 +79,16 @@ class CudaDict(object):
         return exists
 
     @staticmethod
-    def load(filename, tpb):
+    def load(filename, tpb, shuffle=False, modulus=None, i=0):
         data = cp.load(filename)
         keys = data['keys']
+        if modulus is not None:
+            keys = keys%modulus + i*modulus
         values = data['values']
+        if shuffle is not None:
+            cp.random.shuffle(values)
         default = data['default']
+
         bpg = ceil(len(keys)/tpb)
         cd = CudaDict(default=default, tpb=tpb, bpg=bpg)
         cd[keys] = values
