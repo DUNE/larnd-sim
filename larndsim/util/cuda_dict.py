@@ -50,6 +50,8 @@ class CudaDict(object):
         values = cp.full(key.shape[0], self.default, dtype=self._hashtable_values.dtype)
         cuda_hashtable_lookup[self.tpb, self.bpg](
             key, values, self._hashtable_keys, self._hashtable_values, self.default)
+        if self.default in values:
+            raise KeyError(f'Key {key} not found in CudaDict')
         return values
 
     def __setitem__(self, key, value):
