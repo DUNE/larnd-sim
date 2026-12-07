@@ -439,6 +439,9 @@ def run_simulation(input_filename,
     print(LOGO)
     print("**************************\nLOADING SETTINGS AND INPUT\n**************************")
 
+    print(f"Git short ref: {_version.GIT_COMMIT[1:8]}")
+    print(f"... on branch: {_version.GIT_BRANCH}")
+
     if not os.path.exists(input_filename):
         raise Exception(f'Input file {input_filename} does not exist.')
     if os.path.exists(output_filename):
