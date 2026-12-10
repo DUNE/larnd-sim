@@ -1129,21 +1129,24 @@ def run_simulation(input_filename,
             pixel_thresholds_lut = None
             if pixel_thresholds_file is not None:
                 kw = shuffle_kw if cfg.get('SHUFFLE_THRESHOLDS') else {}
-                pixel_thresholds_lut = CudaDict.load(pixel_thresholds_file[i_mod-1], 512, **kw)
+                pixel_thresholds_lut = CudaDict.load(pixel_thresholds_file[i_mod-1], 512,
+                                                     name='THRESHOLDS', **kw)
             RangePop()
 
             RangePush("load_pixel_gains")
             pixel_gains_lut = None
             if pixel_gains_file is not None:
                 kw = shuffle_kw if cfg.get('SHUFFLE_GAINS') else {}
-                pixel_gains_lut = CudaDict.load(pixel_gains_file[i_mod-1], 512, **kw)
+                pixel_gains_lut = CudaDict.load(pixel_gains_file[i_mod-1], 512,
+                                                name='GAINS', **kw)
             RangePop()
 
             RangePush("load_pixel_pedestals")
             pixel_pedestals_lut = None
             if pixel_pedestals_file is not None:
                 kw = shuffle_kw if cfg.get('SHUFFLE_PEDESTALS') else {}
-                pixel_pedestals_lut = CudaDict.load(pixel_pedestals_file[i_mod-1], 512, **kw)
+                pixel_pedestals_lut = CudaDict.load(pixel_pedestals_file[i_mod-1], 512,
+                                                    name='PEDESTALS', **kw)
             RangePop()
 
             RangePush("load_segments_in_module")

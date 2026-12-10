@@ -1,3 +1,5 @@
+import warnings
+
 from numba import cuda
 import cupy as cp
 from math import ceil
@@ -28,12 +30,13 @@ class CudaDict(object):
 
     '''
 
-    def __init__(self, default, tpb, bpg):
+    def __init__(self, default, tpb, bpg, name=None):
         self.tpb = tpb
         self.bpg = bpg
         self.default = default
         self._hashtable_keys = cp.full(1, _EMPTY_KEY, dtype=cp.int32)
         self._hashtable_values = cp.full(1, default, dtype=default.dtype)
+        self.name = name
 
     def keys(self):
         mask = self._hashtable_keys != _EMPTY_KEY
@@ -52,8 +55,9 @@ class CudaDict(object):
         cuda_hashtable_lookup[self.tpb, self.bpg](
             key, values, missing,
             self._hashtable_keys, self._hashtable_values, self.default)
-        if cp.any(missing):
-            raise KeyError(f'CudaDict is missing the following keys: {key[missing]}')
+        if cp.sum(missing) > 0.5 * key.shape[0]:
+            name = f' {self.name}' if self.name else '' 
+            warnings.warn(f'CudaDict {name} lookup had more than 50% missing keys')
         return values
 
     def __setitem__(self, key, value):
@@ -83,7 +87,7 @@ class CudaDict(object):
         return exists
 
     @staticmethod
-    def load(filename, tpb, shuffle=False, modulus=None, i=0):
+    def load(filename, tpb, shuffle=False, modulus=None, i=0, name=None):
         data = cp.load(filename)
         keys = data['keys']
         if modulus is not None:
@@ -94,7 +98,7 @@ class CudaDict(object):
         default = data['default']
 
         bpg = ceil(len(keys)/tpb)
-        cd = CudaDict(default=default, tpb=tpb, bpg=bpg)
+        cd = CudaDict(default=default, tpb=tpb, bpg=bpg, name=name)
         cd[keys] = values
         return cd
 
