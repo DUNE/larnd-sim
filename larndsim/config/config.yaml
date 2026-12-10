@@ -77,6 +77,26 @@ module0:
     <<: *2x2modvar
     SIM_PROPERTIES:  cosmic_sim.yaml
 
+2x2_run1_nov2026: &2x2_run1_nov2026
+    DET_PROPERTIES:  2x2_run1_nov2026.yaml
+    SIM_PROPERTIES:  2x2_NuMI_sim_ffe.yaml
+    FARFIELD_PROPERTIES: ff_2x2.yaml
+    PIXEL_LAYOUT:    [multi_tile_layout-2.4.16_v4.yaml, multi_tile_layout-2.5.16_v4.yaml]
+    PIXEL_LAYOUT_ID: [0, 0, 1, 0] 
+    RESPONSE:        [/dvs_ro/cfs/cdirs/dune/www/data/2x2/simulation/larndsim_data/pixel_response/response_44_v2a_25x25_copper_45b.npz, /dvs_ro/cfs/cdirs/dune/www/data/2x2/simulation/larndsim_data/pixel_response/response_38_v2b_25x25_45b.npz]
+    RESPONSE_ID:     [0, 0, 1, 0] 
+    PIXEL_THRESHOLDS_FILE: [thresholds_module0.npz, thresholds_module1.npz, thresholds_module2.npz, thresholds_module3.npz]
+    PIXEL_THRESHOLDS_ID: [0, 1, 2, 3]
+    PIXEL_PEDESTALS_FILE: [pedestals_module0.npz, pedestals_module1.npz, pedestals_module2.npz, pedestals_module3.npz]
+    PIXEL_PEDESTALS_ID: [0, 1, 2, 3]
+    PIXEL_GAINS_FILE: [gains_module0_random_nov2026.npz, gains_module1_random_nov2026.npz, gains_module2_random_nov2026.npz, gains_module3_random_nov2026.npz]
+    PIXEL_GAINS_ID: [0, 1, 2, 3]
+    LIGHT_LUT:       [/dvs_ro/cfs/cdirs/dune/www/data/2x2/simulation/larndsim_data/light_LUT/lightLUT_Mod0_06052024_time_norm_swapped_y_fp16.npz, /dvs_ro/cfs/cdirs/dune/www/data/2x2/simulation/larndsim_data/light_LUT/lightLUT_Mod123_06052024_time_norm_swapped_y_fp16.npz]
+    LIGHT_LUT_ID:    [0, 1, 1, 1]
+    LIGHT_DET_NOISE: 4Mod_LNoise_Mod1_2fftx192_MR5-ish.npy
+    LIGHT_SIMULATED: True
+    MOD2MOD_VARIATION: TRUE
+
 # nd-lar (same module configuration)
 ndlar: &ndlarmain
     SIM_PROPERTIES:  NDLAr_LBNF_sim.yaml
