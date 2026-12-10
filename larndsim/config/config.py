@@ -19,6 +19,7 @@ CONFIG_DIR = dict(
     LIGHT_DET_NOISE=f'{MODULE_DIR}/bin',
     PIXEL_THRESHOLDS_FILE=f'{MODULE_DIR}/bin',
     PIXEL_PEDESTALS_FILE=f'{MODULE_DIR}/bin',
+    PIXEL_GAINS_FILE=f'{MODULE_DIR}/bin',
     )
 
 def list_config_keys():
@@ -32,8 +33,9 @@ def test_configs():
     for cfg_name,cfg_map in CONFIG_MAP.items():
 
         for key in CONFIG_DIR.keys():
-            if key in ['PIXEL_THRESHOLDS_FILE','PIXEL_PEDESTALS_FILE', 'FARFIELD_PROPERTIES',
-                       'SHUFFLE_THRESHOLDS', 'SHUFFLE_GAINS', 'SHUFFLE_PEDESTALS']:
+            if key in ['PIXEL_THRESHOLDS_FILE','PIXEL_PEDESTALS_FILE', 'PIXEL_GAINS_FILE',
+                       'SHUFFLE_THRESHOLDS', 'SHUFFLE_PEDESTALS', 'SHUFFLE_GAINS',
+                       'FARFIELD_PROPERTIES']:
                 # Don't throw an error for optional keys
                 continue
             if not key in cfg_map.keys():
