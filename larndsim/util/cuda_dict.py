@@ -1,3 +1,5 @@
+import warnings
+
 from numba import cuda
 import cupy as cp
 from math import ceil
@@ -28,12 +30,13 @@ class CudaDict(object):
 
     '''
 
-    def __init__(self, default, tpb, bpg):
+    def __init__(self, default, tpb, bpg, name=None):
         self.tpb = tpb
         self.bpg = bpg
         self.default = default
         self._hashtable_keys = cp.full(1, _EMPTY_KEY, dtype=cp.int32)
         self._hashtable_values = cp.full(1, default, dtype=default.dtype)
+        self.name = name
 
     def keys(self):
         mask = self._hashtable_keys != _EMPTY_KEY
@@ -48,10 +51,14 @@ class CudaDict(object):
 
     def __getitem__(self, key):
         values = cp.full(key.shape[0], self.default, dtype=self._hashtable_values.dtype)
+        missing = cp.zeros(key.shape[0], dtype=bool)
         cuda_hashtable_lookup[self.tpb, self.bpg](
-            key, values, self._hashtable_keys, self._hashtable_values, self.default)
-        if self.default in values:
-            raise KeyError(f'Key {key} not found in CudaDict')
+            key, values, missing,
+            self._hashtable_keys, self._hashtable_values, self.default)
+        # Sanity check
+        if cp.sum(missing) > 0.5*key.shape[0] and key.shape[0] > 1000:
+            name = f' {self.name}' if self.name else '' 
+            warnings.warn(f'CudaDict{name} had lots of missing keys!')
         return values
 
     def __setitem__(self, key, value):
@@ -81,7 +88,7 @@ class CudaDict(object):
         return exists
 
     @staticmethod
-    def load(filename, tpb, shuffle=False, modulus=None, i=0):
+    def load(filename, tpb, shuffle=False, modulus=None, i=0, name=None):
         data = cp.load(filename)
         keys = data['keys']
         if modulus is not None:
@@ -92,7 +99,7 @@ class CudaDict(object):
         default = data['default']
 
         bpg = ceil(len(keys)/tpb)
-        cd = CudaDict(default=default, tpb=tpb, bpg=bpg)
+        cd = CudaDict(default=default, tpb=tpb, bpg=bpg, name=name)
         cd[keys] = values
         return cd
 
@@ -148,13 +155,14 @@ def cuda_hashtable_insert(key_arr, value_arr, hashtable_key_arr, hashtable_value
 
 
 @cuda.jit
-def cuda_hashtable_lookup(key_arr, value_arr, hashtable_key_arr, hashtable_value_arr,
-                          default):
+def cuda_hashtable_lookup(key_arr, value_arr, missing_arr,
+                          hashtable_key_arr, hashtable_value_arr, default):
     '''
     Fetches values from hashtable
     Args:
         key_arr (: obj: `numpy.ndarray`): list of keys to lookup
         value_arr (: obj: `numpy.ndarray`): output array
+        missing_arr (: obj: `numpy.ndarray`): output array indicating whether a key was missing
         hashtable_key_arr (: obj: `numpy.ndarray`): list of unique keys in hashtable
         hashtable_value_arr (: obj: `numpy.ndarray`): list of values in hashtable
         default (: obj: `numpy.ndarray`): singleton array to use if key is not present
@@ -170,6 +178,7 @@ def cuda_hashtable_lookup(key_arr, value_arr, hashtable_key_arr, hashtable_value
                 break
             elif hashtable_key_arr[encoding] == _EMPTY_KEY:
                 value_arr[ikey] = default[0]
+                missing_arr[ikey] = True
                 break
             encoding = (encoding + 1) % hashtable_key_arr.shape[0]
 
