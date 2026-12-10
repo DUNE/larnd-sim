@@ -51,7 +51,9 @@ class CudaDict(object):
         cuda_hashtable_lookup[self.tpb, self.bpg](
             key, values, self._hashtable_keys, self._hashtable_values, self.default)
         if self.default in values:
-            raise KeyError(f'Key {key} not found in CudaDict')
+            for i, k in enumerate(key):
+                if values[i] == self.default:
+                    raise KeyError(f'Got default {self.default} for key {k}')
         return values
 
     def __setitem__(self, key, value):
