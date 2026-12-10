@@ -695,7 +695,8 @@ def integrate_signal_tracks(
     pixels_signals_tracks,
     num_backtrack,
     offset_backtrack,
-    signal_charge_track
+    signal_charge_track_flat,
+    n_ticks
 ):
     """Convolve per-track induced currents with the buffer risetime response.
 
@@ -710,19 +711,20 @@ def integrate_signal_tracks(
             segments per pixel. Shape (n_pixels,).
         offset_backtrack (:obj:`numpy.ndarray`): offset into
             pixels_signals_tracks for each pixel's data. Shape (n_pixels,).
-        signal_charge_track (:obj:`numpy.ndarray`): Output; integrated
-            charge per pixel per tick per track.
-            Shape (n_pixels, n_ticks, MAX_TRACKS_PER_PIXEL).
+        signal_charge_track_flat (:obj:`numpy.ndarray`): Output; integrated
+            charge in the same flat jagged layout as pixels_signals_tracks.
+            Shape (n_ticks * total_backtracks,).
+        n_ticks (int): number of time ticks in the input signal.
     """
     ic, ip = cuda.grid(2)
     WEIGHTS = cuda.const.array_like(_WEIGHTS_HOST)
 
     if ip >= num_backtrack.shape[0]:
         return
-    if ic >= signal_charge_track.shape[1]:
+    if ic >= n_ticks:
         return
 
-    ntrks = min(num_backtrack[ip], signal_charge_track.shape[2])
+    ntrks = min(num_backtrack[ip], sim.MAX_TRACKS_PER_PIXEL)
     off   = offset_backtrack[ip]
 
     # NOTE: The below line is the same as summing num_backtrack, but is more efficient and is preferred.
@@ -753,7 +755,7 @@ def integrate_signal_tracks(
             idx = total_backtracks * ic + off + itrk
             q = pixels_signals_tracks[idx] * TIME_SAMPLING
 
-        signal_charge_track[ip, ic, itrk] = q
+        signal_charge_track_flat[total_backtracks * ic + off + itrk] = q
 
 # --- Phase 5: ADC Window Discovery ---
 @cuda.jit(max_registers=96)
@@ -917,8 +919,9 @@ def discover_adc_windows(
 @cuda.jit
 def integrate_windows(
     signal_charge,
-    signal_charge_track,
+    signal_charge_track_flat,
     num_backtrack,
+    offset_backtrack,
     adc_end,
     adc_counts,
     adc_ticks_idx,
@@ -941,11 +944,13 @@ def integrate_windows(
     Args:
         signal_charge (:obj:`numpy.ndarray`): integrated charge per pixel
             per tick (from integrate_signal). Shape (n_pixels, n_ticks).
-        signal_charge_track (:obj:`numpy.ndarray`): integrated charge per
-            pixel per tick per track (from integrate_signal_tracks).
-            Shape (n_pixels, n_ticks, MAX_TRACKS_PER_PIXEL).
+        signal_charge_track_flat (:obj:`numpy.ndarray`): integrated charge
+            in flat jagged layout (from integrate_signal_tracks).
+            Shape (n_ticks * total_backtracks,).
         num_backtrack (:obj:`numpy.ndarray`): number of backtracked track
             segments per pixel. Shape (n_pixels,).
+        offset_backtrack (:obj:`numpy.ndarray`): offset into the flat jagged
+            track array for each pixel. Shape (n_pixels,).
         adc_end (:obj:`numpy.ndarray`): last tick of each ADC integration
             window (from discover_adc_windows).
             Shape (n_pixels, MAX_ADC_VALUES).
@@ -989,10 +994,9 @@ def integrate_windows(
 
     true_q = 0.0
 
-    ntrks = min(
-        num_backtrack[ip],
-        signal_charge_track.shape[2]
-    )
+    ntrks = min(num_backtrack[ip], sim.MAX_TRACKS_PER_PIXEL)
+    off = offset_backtrack[ip]
+    total_backtracks = offset_backtrack[-1] + num_backtrack[-1]
 
     # Accumulate track fractions from last_reset through end,
     # handling periodic resets which zero the accumulation.
@@ -1010,7 +1014,9 @@ def integrate_windows(
         true_q += q
 
         for itrk in range(ntrks):
-            current_fractions[ip, iadc, itrk] += signal_charge_track[ip, ic, itrk]
+            current_fractions[ip, iadc, itrk] += signal_charge_track_flat[
+                total_backtracks * ic + off + itrk
+            ]
 
     if true_q > 0:
         for itrk in range(ntrks):

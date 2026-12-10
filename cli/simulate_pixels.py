@@ -318,8 +318,10 @@ def do_digitize_and_update(results_acc: dict[str, Any],
     )
 
     # Tracks Accumulation
-    signal_charge_track = cuda.device_array(
-        (n_pixels, n_ticks, sim.MAX_TRACKS_PER_PIXEL),
+    # Use the same packed jagged layout as pixels_tracks_signals rather than
+    # allocating a dense MAX_TRACKS_PER_PIXEL slot for every pixel and tick.
+    signal_charge_track_flat = cuda.device_array(
+        pixels_tracks_signals.shape,
         dtype=np.float32
     )
 
@@ -327,7 +329,8 @@ def do_digitize_and_update(results_acc: dict[str, Any],
         pixels_tracks_signals,
         num_backtrack,
         offset_backtrack,
-        signal_charge_track
+        signal_charge_track_flat,
+        n_ticks
     )
 
     # ADC Window Discovery
@@ -386,8 +389,9 @@ def do_digitize_and_update(results_acc: dict[str, Any],
     )
 
     fee.integrate_windows[blocks, threads](signal_charge,
-                                               signal_charge_track,
+                                               signal_charge_track_flat,
                                                num_backtrack,
+                                               offset_backtrack,
                                                adc_end,
                                                adc_counts,
                                                adc_ticks_idx,
@@ -399,6 +403,7 @@ def do_digitize_and_update(results_acc: dict[str, Any],
                                                time_ticks,
                                                time_padding_val,
                                                periodic_reset_phase)
+    del signal_charge_track_flat
     # End reworked get_adc_values
 
     if pixel_gains_lut is not None:
@@ -1664,6 +1669,11 @@ def run_simulation(input_filename,
                     warnings.warn(f"More segments per pixel than the set MAX_TRACKS_PER_PIXEL value, {sim.MAX_TRACKS_PER_PIXEL}, "
                                     f"or no segments contributed to some pixels.")
 
+                # These arrays are no longer needed after their signals have
+                # been accumulated into the pixel and packed backtrack arrays.
+                del signals, active_pixels, neighboring_pixels
+                del neighboring_radius, pixel_index_map
+
                 RangePop()
 
                 # ~~~ Far-field signal contribution ~~~
@@ -1710,6 +1720,7 @@ def run_simulation(input_filename,
                                     num_backtrack=num_backtrack,
                                     offset_backtrack=offset_backtrack,
                                     max_signal_time=max_signal_time)
+                del pixels_signals, pixels_tracks_signals
 
                 RangePop()
                 # Accumulate pixels processed via near-field path for this event batch
