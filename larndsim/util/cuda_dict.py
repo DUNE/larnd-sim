@@ -48,12 +48,12 @@ class CudaDict(object):
 
     def __getitem__(self, key):
         values = cp.full(key.shape[0], self.default, dtype=self._hashtable_values.dtype)
+        missing = cp.zeros(key.shape[0], dtype=bool)
         cuda_hashtable_lookup[self.tpb, self.bpg](
-            key, values, self._hashtable_keys, self._hashtable_values, self.default)
-        if self.default in values:
-            for i, k in enumerate(key):
-                if values[i] == self.default:
-                    raise KeyError(f'Got default {self.default} for key {k}')
+            key, values, missing,
+            self._hashtable_keys, self._hashtable_values, self.default)
+        if cp.any(missing):
+            raise KeyError(f'CudaDict is missing the following keys: {key[missing]}')
         return values
 
     def __setitem__(self, key, value):
@@ -150,13 +150,14 @@ def cuda_hashtable_insert(key_arr, value_arr, hashtable_key_arr, hashtable_value
 
 
 @cuda.jit
-def cuda_hashtable_lookup(key_arr, value_arr, hashtable_key_arr, hashtable_value_arr,
-                          default):
+def cuda_hashtable_lookup(key_arr, value_arr, missing_arr,
+                          hashtable_key_arr, hashtable_value_arr, default):
     '''
     Fetches values from hashtable
     Args:
         key_arr (: obj: `numpy.ndarray`): list of keys to lookup
         value_arr (: obj: `numpy.ndarray`): output array
+        missing_arr (: obj: `numpy.ndarray`): output array indicating whether a key was missing
         hashtable_key_arr (: obj: `numpy.ndarray`): list of unique keys in hashtable
         hashtable_value_arr (: obj: `numpy.ndarray`): list of values in hashtable
         default (: obj: `numpy.ndarray`): singleton array to use if key is not present
@@ -172,6 +173,7 @@ def cuda_hashtable_lookup(key_arr, value_arr, hashtable_key_arr, hashtable_value
                 break
             elif hashtable_key_arr[encoding] == _EMPTY_KEY:
                 value_arr[ikey] = default[0]
+                missing_arr[ikey] = True
                 break
             encoding = (encoding + 1) % hashtable_key_arr.shape[0]
 
