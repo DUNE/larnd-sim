@@ -400,8 +400,8 @@ def set_detector_properties(detprop_file, pixel_file, response_file=None, i_modu
                 else:
                     response_file = response_file[i_module-1]
             response = cp.load(response_file)
-            RESPONSE_SAMPLING = float(response['time_tick'])
-            RESPONSE_BIN_SIZE = float(response['bin_size'])
+            RESPONSE_SAMPLING = float(response['time_tick'].item())
+            RESPONSE_BIN_SIZE = float(response['bin_size'].item())
             MAX_RADIUS = int(response['response'].shape[0] * RESPONSE_BIN_SIZE // PIXEL_PITCH) # assuming y,z in the response file has the symmetry
         else:
             warnings.warn(f'Charge response not set!')
@@ -485,7 +485,7 @@ def load_response(response_file):
     # by either pad or chop the values at the beginning (the side further away from the cathode)
     f_res = cp.load(response_file)
     response = f_res['response'].astype(cp.float32)
-    res_drift_length = float(f_res['drift_length'])
+    res_drift_length = float(f_res['drift_length'].item())
     drift_ticks_diff = round((res_drift_length - DRIFT_LENGTH) / V_DRIFT / RESPONSE_SAMPLING) # time difference of the response file vs. the TPC in terms of response time ticks
 
     if drift_ticks_diff > 0: # response is too long, chop
