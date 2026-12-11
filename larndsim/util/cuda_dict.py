@@ -55,9 +55,10 @@ class CudaDict(object):
         cuda_hashtable_lookup[self.tpb, self.bpg](
             key, values, missing,
             self._hashtable_keys, self._hashtable_values, self.default)
-        if cp.sum(missing) > 0.5 * key.shape[0]:
+        # Sanity check
+        if cp.sum(missing) > 0.5*key.shape[0] and key.shape[0] > 1000:
             name = f' {self.name}' if self.name else '' 
-            warnings.warn(f'CudaDict {name} lookup had more than 50% missing keys')
+            warnings.warn(f'CudaDict {name} had lots of missing keys!')
         return values
 
     def __setitem__(self, key, value):
