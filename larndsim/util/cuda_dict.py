@@ -58,7 +58,7 @@ class CudaDict(object):
         # Sanity check
         if cp.sum(missing) > 0.5*key.shape[0] and key.shape[0] > 1000:
             name = f' {self.name}' if self.name else '' 
-            warnings.warn(f'CudaDict {name} had lots of missing keys!')
+            warnings.warn(f'CudaDict{name} had lots of missing keys!')
         return values
 
     def __setitem__(self, key, value):
