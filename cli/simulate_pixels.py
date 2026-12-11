@@ -380,6 +380,9 @@ def do_digitize_and_update(results_acc: dict[str, Any],
                                                   adc_counts,
                                                   adc_q_sum,
                                                   adc_last_reset)
+    # These arrays are only needed for ADC window discovery. Release them
+    # before digitization rather than keeping them alive for the whole call.
+    del noise_uncorr, noise_disc, noise_reset, adc_start
 
     # Integrate Windows
     threads = (16, 8)
@@ -403,7 +406,9 @@ def do_digitize_and_update(results_acc: dict[str, Any],
                                                time_ticks,
                                                time_padding_val,
                                                periodic_reset_phase)
-    del signal_charge_track_flat
+    del signal_charge_track_flat, signal_charge, periodic_reset_phase
+    del adc_end, adc_ticks_idx, adc_counts, adc_q_sum, adc_last_reset
+    del pixel_thresholds, time_ticks
     # End reworked get_adc_values
 
     if pixel_gains_lut is not None:
@@ -1281,6 +1286,9 @@ def run_simulation(input_filename,
                     BPG, TPB, light_response, op_channel, light_response_true_track_id, light_response_true_photons, trigger_idx, trigger_op_channel_idx,
                     digit_samples, light_noise)
                 RangePop()
+                # Otherwise these arrays remain alive until their names are
+                # reassigned in the per-event light simulation below.
+                del light_response, light_response_true_track_id, light_response_true_photons
 
                 light_t_start = 0
                 trigger_type = cp.full(trigger_idx.shape[0], light.LIGHT_TRIG_MODE, dtype = int)
@@ -1425,12 +1433,17 @@ def run_simulation(input_filename,
                                                   all_neighboring_radius,
                                                   all_n_pixels_list)
             RangePop()
+            del all_active_pixels, all_n_pixels_list
 
             RangePush("unique_pix")
             shapes = all_neighboring_pixels.shape
             joined = all_neighboring_pixels.reshape(shapes[0] * shapes[1])
             all_unique_pix = cp.unique(joined)
-            all_unique_pix = all_unique_pix[(all_unique_pix != -1)]
+            del joined
+            # cp.unique is sorted, so the sole -1 sentinel is the first
+            # element. A slice avoids a mask and a second pixel-ID allocation.
+            if all_unique_pix.size and all_unique_pix[0] == -1:
+                all_unique_pix = all_unique_pix[1:]
             RangePop()
 
             if not all_unique_pix.shape[0]:
@@ -1449,6 +1462,9 @@ def run_simulation(input_filename,
             assmap_pix2seg, assmap_pix2dist = invert_array_map(
                 all_neighboring_pixels, all_unique_pix, all_neighboring_radius)
             RangePop() # invert_array_map
+            # The inverted maps replace these potentially large event-batch
+            # arrays for all subsequent per-pixel calculations.
+            del all_neighboring_pixels, all_neighboring_radius
 
             # ~~~ Precompute far-field helper data once per event batch ~~~
             RangePush("event_farfield_precompute")
@@ -1508,6 +1524,7 @@ def run_simulation(input_filename,
                                                       neighboring_radius,
                                                       n_pixels_list)
                 RangePop()
+                del n_pixels_list
 
                 unique_pix = selected_pix
 
@@ -1523,7 +1540,11 @@ def run_simulation(input_filename,
                 neighboring_pixels[~isin_unique_pix] = -1
                 neighboring_radius[~isin_unique_pix] = -1
 
-                n_pixels_list = isin_unique_pix.sum(axis = -1)
+                # None of these filtering arrays are inputs to tracks_current.
+                # In particular, avoid retaining the old n_pixels_list while
+                # allocating an unused replacement with isin_unique_pix.sum().
+                del active_pixels, active_pixels_isin_unique_pix
+                del isin_unique_pix, neighboring_radius
 
                 RangePush("tracks_current", 2)
                 # Here we find the longest signal in time
@@ -1581,6 +1602,7 @@ def run_simulation(input_filename,
                 # Some elements of neighboring_pixels can have values of -1.
                 # We want to make sure these pixels are also removed in pixel_index_map.`
                 pixel_index_map[neighboring_pixels==-1] = -1
+                del neighboring_pixels, pix_lookup
                 RangePop()
 
                 RangePush("track_pixel_map")
@@ -1626,6 +1648,10 @@ def run_simulation(input_filename,
                     valid_associations,
                     local_track_lookup[safe_associations],
                     -1)
+                del pixel_associations, pixel_association_distances
+                del association_order, sorted_associations, selected_associations
+                del local_track_lookup, selected_track_idcs, selected_track_idcs_cp
+                del valid_associations, safe_associations
                 RangePop()
 
                 RangePush("sum_pixels_signals", 7)
@@ -1671,8 +1697,7 @@ def run_simulation(input_filename,
 
                 # These arrays are no longer needed after their signals have
                 # been accumulated into the pixel and packed backtrack arrays.
-                del signals, active_pixels, neighboring_pixels
-                del neighboring_radius, pixel_index_map
+                del signals, pixel_index_map, overflow_flag
 
                 RangePop()
 
@@ -1707,6 +1732,9 @@ def run_simulation(input_filename,
                             voxel_cache=voxel_cache)
 
                         pixels_signals[tpc_mask, :] += ff_signals_tpc
+                        # Prevent the next TPC's allocation from overlapping
+                        # with the previous TPC's now-unused signal array.
+                        del ff_signals_tpc
 
                     RangePop()
                 
@@ -1720,17 +1748,21 @@ def run_simulation(input_filename,
                                     num_backtrack=num_backtrack,
                                     offset_backtrack=offset_backtrack,
                                     max_signal_time=max_signal_time)
-                del pixels_signals, pixels_tracks_signals
+                del pixels_signals, pixels_tracks_signals, num_backtrack, offset_backtrack
 
                 RangePop()
-                # Accumulate pixels processed via near-field path for this event batch
-                processed_pixels_event = cp.unique(cp.concatenate([processed_pixels_event, unique_pix]))
+                # Accumulate pixels processed via near-field path for this event batch.
+                # Keep this as two assignments so the previous processed-pixel
+                # array is released before cp.unique allocates its temporaries.
+                processed_pixels_event = cp.concatenate([processed_pixels_event, unique_pix])
+                processed_pixels_event = cp.unique(processed_pixels_event)
                 traj_pixel_map = cp.full(track_pixel_map.shape,-1)
                 traj_pixel_map[:] = track_pixel_map
                 traj_pixel_map[traj_pixel_map != -1] = selected_tracks['traj_id'][traj_pixel_map[traj_pixel_map != -1].get()]
                 track_pixel_map[track_pixel_map != -1] = selected_tracks['segment_id'][track_pixel_map[track_pixel_map != -1].get()]
                 results_acc['traj_pixel_map'].append(traj_pixel_map)
                 results_acc['track_pixel_map'].append(track_pixel_map)
+                del selected_tracks
 
             # ~~~ Far-field-only induction pixels (not processed above) ~~~
             if sim.FARFIELD_ENABLED:
@@ -1786,12 +1818,14 @@ def run_simulation(input_filename,
                     if min_t0_event_used_us != min_t0_event:
                         warnings.warn("FF timing (induction-only): min(t0) appears in ns; converting to us for offset.")
                     offset_ticks_ff = int(np.clip(np.ceil(min_t0_event_used_us / detector.TIME_SAMPLING), 0, signals_ticks_t0_ff))
-                    pixels_signals = cp.zeros_like(ff_signals)
                     if offset_ticks_ff > 0:
+                        pixels_signals = cp.zeros_like(ff_signals)
                         usable_ff = signals_ticks_t0_ff - offset_ticks_ff
                         if usable_ff > 0:
                             pixels_signals[:, offset_ticks_ff:offset_ticks_ff+usable_ff] = ff_signals[:, :usable_ff]
                     else:
+                        # Do not allocate a zero-filled array only to discard
+                        # it immediately in the zero-offset case.
                         pixels_signals = ff_signals
                     num_backtrack = cp.zeros(len(induction_pix_ids), dtype=cp.int32)
                     offset_backtrack = cp.zeros(len(induction_pix_ids), dtype=cp.int32)
@@ -1804,12 +1838,19 @@ def run_simulation(input_filename,
                                         num_backtrack=num_backtrack,
                                         offset_backtrack=offset_backtrack,
                                         max_signal_time=max_signal_time)
+                    del pixels_signals, pixels_tracks_signals, ff_signals
+                    del num_backtrack, offset_backtrack
 
                     dummy_map = cp.full((len(induction_pix_ids), sim.MAX_TRACKS_PER_PIXEL), -1, dtype=cp.int32)
                     results_acc['traj_pixel_map'].append(dummy_map)
                     results_acc['track_pixel_map'].append(dummy_map)
 
                 RangePop()
+
+            # The per-pixel and far-field-only calculations are finished with
+            # these maps; do not carry them into light-response allocations or
+            # into the next event batch's invert_array_map call.
+            del assmap_pix2seg, assmap_pix2dist, processed_pixels_event
 
              # ~~~ Light detector response simulation ~~~
             if light.LIGHT_SIMULATED:
@@ -1859,28 +1900,34 @@ def run_simulation(input_filename,
                 light_sim.calc_scintillation_effect[BPG, TPB](
                     light_sample_inc, light_sample_inc_true_track_id, light_sample_inc_true_photons, light_sample_inc_scint,
                     light_sample_inc_scint_true_track_id, light_sample_inc_scint_true_photons, scint_model)
+                del light_sample_inc_true_track_id, light_sample_inc_true_photons
 
                 light_sample_inc_disc = cp.zeros_like(light_sample_inc)
                 rng_states = maybe_create_rng_states(int(np.prod(TPB) * np.prod(BPG)),
                                                         seed=rand_seed, rng_states=rng_states)
                 light_sim.calc_stat_fluctuations[BPG, TPB](light_sample_inc_scint, light_sample_inc_disc, rng_states)
+                del light_sample_inc, light_sample_inc_scint
                 RangePop()
 
                 RangePush("sim_light_det_response", 4)
-                light_response = cp.zeros_like(light_sample_inc)
-                light_response_true_track_id = cp.full_like(light_sample_inc_true_track_id, -1)
-                light_response_true_photons = cp.zeros_like(light_sample_inc_true_photons)
+                light_response = cp.zeros_like(light_sample_inc_disc)
+                light_response_true_track_id = cp.full_like(light_sample_inc_scint_true_track_id, -1)
+                light_response_true_photons = cp.zeros_like(light_sample_inc_scint_true_photons)
                 sipm_response = np.zeros(n_light_ticks, dtype=np.float32)
                 light_sim.sipm_response_array(sipm_response) #precalculate the sipm_response
                 light_sim.calc_light_detector_response[BPG, TPB](
                     light_sample_inc_disc, light_sample_inc_scint_true_track_id, light_sample_inc_scint_true_photons,
                     light_response, light_response_true_track_id, light_response_true_photons, light_gain, sipm_response)
+                del light_sample_inc_disc
+                del light_sample_inc_scint_true_track_id, light_sample_inc_scint_true_photons
                 #light_response += cp.array(light_sim.gen_light_detector_noise(light_response.shape, light_noise[op_channel.get()]))
                 RangePop()
 
                 RangePush("sim_light_triggers", 4)
                 light_threshold = cp.repeat(cp.array(light.LIGHT_TRIG_THRESHOLD)[...,np.newaxis], light.OP_CHANNEL_PER_TRIG, axis=-1)
-                light_threshold = light_threshold.ravel()[op_channel.get()].copy()
+                # Advanced indexing already allocates a new array; copy() would
+                # briefly require a second, identical allocation.
+                light_threshold = light_threshold.ravel()[op_channel.get()]
                 light_threshold = light_threshold.reshape(-1, light.OP_CHANNEL_PER_TRIG)[...,0]
                 trigger_idx, trigger_op_channel_idx, trigger_type = light_sim.get_triggers(light_response, light_threshold, op_channel, 0)
                 digit_samples = ceil(round(light.LIGHT_TRIG_WINDOW[1] + light.LIGHT_TRIG_WINDOW[0], 3) / light.LIGHT_DIGIT_SAMPLE_SPACING)
@@ -1893,6 +1940,7 @@ def run_simulation(input_filename,
                     BPG, TPB, light_response, op_channel, light_response_true_track_id, light_response_true_photons, trigger_idx, trigger_op_channel_idx,
                     digit_samples, light_noise)
                 RangePop()
+                del light_response, light_response_true_track_id, light_response_true_photons
 
                 results_acc['light_event_id'].append(cp.full(trigger_idx.shape[0], unique_eventIDs[0])) # FIXME: only works if looping on a single event
                 results_acc['light_start_time'].append(cp.full(trigger_idx.shape[0], light_t_start))
