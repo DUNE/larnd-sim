@@ -461,9 +461,10 @@ def set_detector_properties(detprop_file, pixel_file, response_file=None, i_modu
                 MAX_RADIUS = int(detprop['max_radius'])
 
         if sim.FARFIELD_ENABLED:
-            warnings.warn(f'Far-field enabled; setting MAX_RADIUS (currently ' +
-                          f'{MAX_RADIUS}) to CHARGE_NEIGHBOR_RADIUS ' +
-                          f'({ff_induction.CHARGE_NEIGHBOR_RADIUS})')
+            if MAX_RADIUS != ff_induction.CHARGE_NEIGHBOR_RADIUS:
+                warnings.warn(f'Far-field enabled; setting MAX_RADIUS (currently ' +
+                              f'{MAX_RADIUS}) to CHARGE_NEIGHBOR_RADIUS ' +
+                              f'({ff_induction.CHARGE_NEIGHBOR_RADIUS})')
             MAX_RADIUS = ff_induction.CHARGE_NEIGHBOR_RADIUS
 
         # Prepare neighbouring pixel distance for backtracking
