@@ -37,24 +37,24 @@ GAINS_SPREAD = 0.05 * GAINS_MEAN
 # %%
 RNG = np.random.default_rng()
 
-def generate(mean: float, spread: float, npix) -> dict:
+def generate(mean: float, spread: float, npix: int, imod: int) -> dict:
     ret = {}
-    ret['keys'] = np.linspace(0, npix-1, npix, dtype=np.int64)
+    ret['keys'] = np.linspace(imod*npix, ((imod+1)*npix)-1, npix, dtype=np.int64)
     ret['values'] = RNG.normal(mean, spread, size=npix)
     ret['default'] = np.array([mean])
     return ret
 
-def gen_to(path, mean: float, spread: float, npix: int):
-    data = generate(mean, spread, npix)
+def gen_to(path, mean: float, spread: float, npix: int, imod: int):
+    data = generate(mean, spread, npix, imod)
     np.savez(path, **data)
 
 # %%
 for m in [0, 1, 3]:
     gen_to(f'../larndsim/bin/gains_module{m}_random_nov2026.npz',
-           GAINS_MEAN, GAINS_SPREAD, NPIX_TOT_V2A)
+           GAINS_MEAN, GAINS_SPREAD, NPIX_TOT_V2A, imod=m)
 
 gen_to('../larndsim/bin/gains_module2_random_nov2026.npz',
-       GAINS_MEAN, GAINS_SPREAD, NPIX_TOT_V2B)
+       GAINS_MEAN, GAINS_SPREAD, NPIX_TOT_V2B, imod=2)
 # %%
 def plot(path):
     fname = Path(path).name
