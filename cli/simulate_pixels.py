@@ -207,6 +207,9 @@ def do_digitize_and_update(results_acc: dict[str, Any],
                            pixel_thresholds_lut: Optional[CudaDict],
                            pixel_gains_lut: Optional[CudaDict],
                            pixel_pedestals_lut: Optional[CudaDict],
+                           reset_noise_lut: Optional[CudaDict],
+                           uncorrelated_noise_lut: Optional[CudaDict],
+                           discriminator_noise_lut: Optional[CudaDict],
                            rand_seed: int,
                            rng_states: cpt.NDArray,
 ):
@@ -231,6 +234,9 @@ def do_digitize_and_update(results_acc: dict[str, Any],
         pixel_thresholds_lut: Look-up table for pixel thresholds
         pixel_gains_lut: Look-up table for pixel gains
         pixel_pedestals_lut:  Look-up table for pixel pedestals
+        reset_noise_lut: Look-up table for per-pixel reset noise (e-)
+        uncorrelated_noise_lut: Look-up table for per-pixel uncorrelated noise (e-)
+        discriminator_noise_lut: Look-up table for per-pixel discriminator noise (e-)
         max_signal_time: Longest possible signal in this batch
         rand_seed: Random seed
         rng_states: Result of e.g. create_xoroshiro128p_states
@@ -297,8 +303,32 @@ def do_digitize_and_update(results_acc: dict[str, Any],
         (n_pixels,), dtype=np.int32
     )
 
+    # Per-pixel noise levels (in electrons), from LUTs if available
+    if reset_noise_lut is not None:
+        reset_noise_charge = cp.asarray(reset_noise_lut[unique_pix.ravel()])
+    else:
+        reset_noise_charge = cp.full(n_pixels, detector.RESET_NOISE_CHARGE)
+
+    if uncorrelated_noise_lut is not None:
+        uncorr_noise_charge = cp.asarray(uncorrelated_noise_lut[unique_pix.ravel()])
+    else:
+        uncorr_noise_charge = cp.full(n_pixels, detector.UNCORRELATED_NOISE_CHARGE)
+
+    if discriminator_noise_lut is not None:
+        disc_noise_charge = cp.asarray(discriminator_noise_lut[unique_pix.ravel()])
+    else:
+        disc_noise_charge = cp.full(n_pixels, detector.DISCRIMINATOR_NOISE)
+
     # Populate the arrays with random numbers
-    fee.generate_noise[BPG, TPB](rng_states, noise_uncorr, noise_disc, noise_reset, periodic_reset_phase)
+    fee.generate_noise[BPG, TPB](rng_states,
+                                 uncorr_noise_charge,
+                                 disc_noise_charge,
+                                 reset_noise_charge,
+                                 noise_uncorr,
+                                 noise_disc,
+                                 noise_reset,
+                                 periodic_reset_phase)
+    del uncorr_noise_charge, disc_noise_charge, reset_noise_charge
 
     # Initialize signal charge array
     signal_charge = cuda.device_array(
@@ -565,6 +595,12 @@ def run_simulation(input_filename,
                    pixel_gains_id=None,
                    pixel_pedestals_file=None,
                    pixel_pedestals_id=None,
+                   reset_noise_file=None,
+                   reset_noise_id=None,
+                   uncorrelated_noise_file=None,
+                   uncorrelated_noise_id=None,
+                   discriminator_noise_file=None,
+                   discriminator_noise_id=None,
                    rand_seed=None,
                    compression=None,
                    save_memory=None):
@@ -596,6 +632,12 @@ def run_simulation(input_filename,
             to None.
         pixel_gains_file (str): path to npz file containing pixel gain values. Defaults to None (the value of fee.GAIN)
         pixel_pedestals_file (str, optional): path to npx files containing pixel pedestals. Defaults to None.
+        reset_noise_file (str, optional): path to npz file containing per-pixel reset noise (e-).
+            Defaults to None (the value of detector.RESET_NOISE_CHARGE)
+        uncorrelated_noise_file (str, optional): path to npz file containing per-pixel uncorrelated
+            noise (e-). Defaults to None (the value of detector.UNCORRELATED_NOISE_CHARGE)
+        discriminator_noise_file (str, optional): path to npz file containing per-pixel discriminator
+            noise (e-). Defaults to None (the value of detector.DISCRIMINATOR_NOISE)
         rand_seed (int, optional): the random number generator seed that can be set through 
             a command-line
         save_memory (string path, optional): if non-empty, this is used as a filename to 
@@ -659,6 +701,24 @@ def run_simulation(input_filename,
             pixel_pedestals_id = cfg['PIXEL_PEDESTALS_ID']
         except:
             print("Pixel pedestals files are not provided. Using the default pedestals.")
+    if reset_noise_file is None:
+        try:
+            reset_noise_file = cfg['RESET_NOISE_FILE']
+            reset_noise_id = cfg['RESET_NOISE_ID']
+        except:
+            print("Reset noise files are not provided. Using the default reset noise.")
+    if uncorrelated_noise_file is None:
+        try:
+            uncorrelated_noise_file = cfg['UNCORRELATED_NOISE_FILE']
+            uncorrelated_noise_id = cfg['UNCORRELATED_NOISE_ID']
+        except:
+            print("Uncorrelated noise files are not provided. Using the default uncorrelated noise.")
+    if discriminator_noise_file is None:
+        try:
+            discriminator_noise_file = cfg['DISCRIMINATOR_NOISE_FILE']
+            discriminator_noise_id = cfg['DISCRIMINATOR_NOISE_ID']
+        except:
+            print("Discriminator noise files are not provided. Using the default discriminator noise.")
 
     if simulation_properties is None:
         simulation_properties = cfg['SIM_PROPERTIES']
@@ -725,6 +785,12 @@ def run_simulation(input_filename,
         print("Pixel gain file: ", pixel_gains_file)
     if pixel_pedestals_file:
         print("Pixel pedestals file: ", pixel_pedestals_file)
+    if reset_noise_file:
+        print("Reset noise file: ", reset_noise_file)
+    if uncorrelated_noise_file:
+        print("Uncorrelated noise file: ", uncorrelated_noise_file)
+    if discriminator_noise_file:
+        print("Discriminator noise file: ", discriminator_noise_file)
     if light_lut_filename:
         print("Light LUT:", light_lut_filename)
     if light_det_noise_filename:
@@ -752,6 +818,9 @@ def run_simulation(input_filename,
         pixel_thresholds_file = load_mod2mod_variation_properties(pixel_thresholds_file, pixel_thresholds_id, n_modules, message="pixel threshold files")
         pixel_gains_file = load_mod2mod_variation_properties(pixel_gains_file, pixel_gains_id, n_modules, message="pixel gain files")
         pixel_pedestals_file = load_mod2mod_variation_properties(pixel_pedestals_file, pixel_pedestals_id, n_modules, message="pixel pedestals files")
+        reset_noise_file = load_mod2mod_variation_properties(reset_noise_file, reset_noise_id, n_modules, message="reset noise files")
+        uncorrelated_noise_file = load_mod2mod_variation_properties(uncorrelated_noise_file, uncorrelated_noise_id, n_modules, message="uncorrelated noise files")
+        discriminator_noise_file = load_mod2mod_variation_properties(discriminator_noise_file, discriminator_noise_id, n_modules, message="discriminator noise files")
         if light_simulated:
             light_lut_filename = load_mod2mod_variation_properties(light_lut_filename, light_lut_id, n_modules, message="light LUT")
 
@@ -804,6 +873,21 @@ def run_simulation(input_filename,
         elif isinstance(pixel_pedestals_file, list) and len(pixel_pedestals_file) == 1:
             pixel_pedestals_file = pixel_pedestals_file[0]
 
+        if isinstance(reset_noise_file, list) and len(reset_noise_file) > 1:
+            raise KeyError("Provided more than one reset noise file for the simulation with no module variation.")
+        elif isinstance(reset_noise_file, list) and len(reset_noise_file) == 1:
+            reset_noise_file = reset_noise_file[0]
+
+        if isinstance(uncorrelated_noise_file, list) and len(uncorrelated_noise_file) > 1:
+            raise KeyError("Provided more than one uncorrelated noise file for the simulation with no module variation.")
+        elif isinstance(uncorrelated_noise_file, list) and len(uncorrelated_noise_file) == 1:
+            uncorrelated_noise_file = uncorrelated_noise_file[0]
+
+        if isinstance(discriminator_noise_file, list) and len(discriminator_noise_file) > 1:
+            raise KeyError("Provided more than one discriminator noise file for the simulation with no module variation.")
+        elif isinstance(discriminator_noise_file, list) and len(discriminator_noise_file) == 1:
+            discriminator_noise_file = discriminator_noise_file[0]
+
         if isinstance(light_lut_filename, list) and len(light_lut_filename) > 1:
             raise KeyError("Provided more than one light lookup table for the simulation with no module variation.")
         elif isinstance(light_lut_filename, list) and len(light_lut_filename) == 1:
@@ -837,6 +921,27 @@ def run_simulation(input_filename,
         if pixel_pedestals_file is not None:
             print("Pixel pedestals file:", pixel_pedestals_file)
             pixel_pedestals_lut = CudaDict.load(pixel_pedestals_file, 512)
+        RangePop()
+
+        RangePush("load_reset_noise")
+        reset_noise_lut = None
+        if reset_noise_file is not None:
+            print("Reset noise file:", reset_noise_file)
+            reset_noise_lut = CudaDict.load(reset_noise_file, 512)
+        RangePop()
+
+        RangePush("load_uncorrelated_noise")
+        uncorrelated_noise_lut = None
+        if uncorrelated_noise_file is not None:
+            print("Uncorrelated noise file:", uncorrelated_noise_file)
+            uncorrelated_noise_lut = CudaDict.load(uncorrelated_noise_file, 512)
+        RangePop()
+
+        RangePush("load_discriminator_noise")
+        discriminator_noise_lut = None
+        if discriminator_noise_file is not None:
+            print("Discriminator noise file:", discriminator_noise_file)
+            discriminator_noise_lut = CudaDict.load(discriminator_noise_file, 512)
         RangePop()
     else:
         consts.light.set_light_properties(detector_properties)
@@ -1154,6 +1259,30 @@ def run_simulation(input_filename,
                                                     name='PEDESTALS', **kw)
             RangePop()
 
+            RangePush("load_reset_noise")
+            reset_noise_lut = None
+            if reset_noise_file is not None:
+                kw = recycle_kw if cfg.get('RECYCLE_RESET_NOISE') else {}
+                reset_noise_lut = CudaDict.load(reset_noise_file[i_mod-1], 512,
+                                                name='RESET_NOISE', **kw)
+            RangePop()
+
+            RangePush("load_uncorrelated_noise")
+            uncorrelated_noise_lut = None
+            if uncorrelated_noise_file is not None:
+                kw = recycle_kw if cfg.get('RECYCLE_UNCORRELATED_NOISE') else {}
+                uncorrelated_noise_lut = CudaDict.load(uncorrelated_noise_file[i_mod-1], 512,
+                                                       name='UNCORRELATED_NOISE', **kw)
+            RangePop()
+
+            RangePush("load_discriminator_noise")
+            discriminator_noise_lut = None
+            if discriminator_noise_file is not None:
+                kw = recycle_kw if cfg.get('RECYCLE_DISCRIMINATOR_NOISE') else {}
+                discriminator_noise_lut = CudaDict.load(discriminator_noise_file[i_mod-1], 512,
+                                                        name='DISCRIMINATOR_NOISE', **kw)
+            RangePop()
+
             RangePush("load_segments_in_module")
             module_borders = detector.TPC_BORDERS[(i_mod-1)*2: i_mod*2]
             module_tracks_mask = active_volume.select_active_volume(all_mod_tracks, module_borders)
@@ -1331,6 +1460,9 @@ def run_simulation(input_filename,
                                    pixel_thresholds_lut=pixel_thresholds_lut,
                                    pixel_gains_lut=pixel_gains_lut,
                                    pixel_pedestals_lut=pixel_pedestals_lut,
+                                   reset_noise_lut=reset_noise_lut,
+                                   uncorrelated_noise_lut=uncorrelated_noise_lut,
+                                   discriminator_noise_lut=discriminator_noise_lut,
                                    rand_seed=rand_seed,
                                    rng_states=rng_states)
 

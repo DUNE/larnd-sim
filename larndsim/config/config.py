@@ -20,6 +20,9 @@ CONFIG_DIR = dict(
     PIXEL_THRESHOLDS_FILE=f'{MODULE_DIR}/bin',
     PIXEL_PEDESTALS_FILE=f'{MODULE_DIR}/bin',
     PIXEL_GAINS_FILE=f'{MODULE_DIR}/bin',
+    RESET_NOISE_FILE=f'{MODULE_DIR}/bin',
+    UNCORRELATED_NOISE_FILE=f'{MODULE_DIR}/bin',
+    DISCRIMINATOR_NOISE_FILE=f'{MODULE_DIR}/bin',
     )
 
 def list_config_keys():
@@ -35,6 +38,8 @@ def test_configs():
         for key in CONFIG_DIR.keys():
             if key in ['PIXEL_THRESHOLDS_FILE','PIXEL_PEDESTALS_FILE', 'PIXEL_GAINS_FILE',
                        'RECYCLE_THRESHOLDS', 'RECYCLE_PEDESTALS', 'RECYCLE_GAINS',
+                       'RESET_NOISE_FILE', 'UNCORRELATED_NOISE_FILE', 'DISCRIMINATOR_NOISE_FILE',
+                       'RECYCLE_RESET_NOISE', 'RECYCLE_UNCORRELATED_NOISE', 'RECYCLE_DISCRIMINATOR_NOISE',
                        'FARFIELD_PROPERTIES']:
                 # Don't throw an error for optional keys
                 continue
