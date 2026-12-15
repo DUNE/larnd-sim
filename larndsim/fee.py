@@ -546,6 +546,9 @@ def digitize(integral_list, gain=detector.GAIN, pedestal=detector.V_PEDESTAL):
 @cuda.jit
 def generate_noise(
     rng_states,
+    uncorr_noise_charge,
+    disc_noise_charge,
+    reset_noise_charge,
     noise_uncorr,
     noise_disc,
     noise_reset,
@@ -560,6 +563,15 @@ def generate_noise(
     Args:
         rng_states (:obj:`numpy.ndarray`): array of per-thread RNG states.
             Shape (TPB*BPG,).
+        uncorr_noise_charge (:obj:`numpy.ndarray`): per-pixel RMS of the
+            uncorrelated noise, in electrons (replaces
+            detector.UNCORRELATED_NOISE_CHARGE). Shape (n_pixels,).
+        disc_noise_charge (:obj:`numpy.ndarray`): per-pixel RMS of the
+            discriminator noise, in electrons (replaces
+            detector.DISCRIMINATOR_NOISE). Shape (n_pixels,).
+        reset_noise_charge (:obj:`numpy.ndarray`): per-pixel RMS of the
+            reset noise, in electrons (replaces
+            detector.RESET_NOISE_CHARGE). Shape (n_pixels,).
         noise_uncorr (:obj:`numpy.ndarray`): Output; pre-scaled uncorrelated
             noise per pixel per tick. Shape (n_pixels, n_ticks).
         noise_disc (:obj:`numpy.ndarray`): Output; pre-scaled discriminator
@@ -579,20 +591,24 @@ def generate_noise(
         * (detector.PERIODIC_RESET_CYCLES + 1)
     )
 
+    uncorr_sigma = uncorr_noise_charge[ip] * units.e
+    disc_sigma = disc_noise_charge[ip] * units.e
+    reset_sigma = reset_noise_charge[ip] * units.e
+
     # 2) initialize noise
     noise_reset[ip, 0] = (
         xoroshiro128p_normal_float32(rng_states, ip)
-        * detector.RESET_NOISE_CHARGE * units.e
+        * reset_sigma
     )
 
     noise_uncorr[ip, 0] = (
         xoroshiro128p_normal_float32(rng_states, ip)
-        * detector.UNCORRELATED_NOISE_CHARGE * units.e
+        * uncorr_sigma
     )
 
     noise_disc[ip, 0] = (
         xoroshiro128p_normal_float32(rng_states, ip)
-        * detector.DISCRIMINATOR_NOISE * units.e
+        * disc_sigma
     )
 
 
@@ -600,17 +616,17 @@ def generate_noise(
     for t in range(1, noise_uncorr.shape[1]):
         noise_uncorr[ip, t] = (
             xoroshiro128p_normal_float32(rng_states, ip)
-            * detector.UNCORRELATED_NOISE_CHARGE * units.e
+            * uncorr_sigma
         )
 
         noise_disc[ip, t] = (
             xoroshiro128p_normal_float32(rng_states, ip)
-            * detector.DISCRIMINATOR_NOISE * units.e
+            * disc_sigma
         )
 
         noise_reset[ip, t] = (
             xoroshiro128p_normal_float32(rng_states, ip)
-            * detector.RESET_NOISE_CHARGE * units.e
+            * reset_sigma
         )
 
 TIME_SAMPLING = float32(0.1)   # µs
