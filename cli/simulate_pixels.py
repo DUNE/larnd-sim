@@ -978,6 +978,11 @@ def run_simulation(input_filename,
             if pixel_pedestals_file is not None:
                 kw = shuffle_kw if cfg.get('SHUFFLE_PEDESTALS') else {}
                 pixel_pedestals_lut = CudaDict.load(pixel_pedestals_file[i_mod-1], 512, **kw)
+
+                output_base = os.path.splitext(output_filename)[0]
+                ped_filename = f"{output_base}.{i_mod-1}.npz"
+                CudaDict.save(ped_filename, pixel_pedestals_lut)
+                print("Saved pedestals to", ped_filename)
             RangePop()
 
             RangePush("load_segments_in_module")
