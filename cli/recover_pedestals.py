@@ -48,6 +48,9 @@ from larndsim import active_volume, quenching, drifting, pixels_from_track, fee
 from larndsim.util import CudaDict, batching
 from larndsim.config import get_config
 
+from numba.cuda.core.errors import NumbaPerformanceWarning
+warnings.simplefilter('ignore', category=NumbaPerformanceWarning)
+
 
 def swap_coordinates(tracks):
     """Swap x and z coordinates in tracks (copied from simulate_pixels.py)."""
@@ -210,11 +213,10 @@ def run_recovery(input_filename,
     if pixel_pedestals_file is None:
         raise ValueError("No pixel pedestals file configured; nothing to recover.")
 
-    # Refuse to clobber existing outputs
     for i_mod in mod_ids:
         fname = f"{output_base}.{i_mod-1}.npz"
-        if os.path.exists(fname):
-            raise Exception(f'Output file {fname} already exists.')
+        # if os.path.exists(fname):
+        #     raise Exception(f'Output file {fname} already exists.')
 
     # ------------------------------------------------------------------
     # RNG seed
