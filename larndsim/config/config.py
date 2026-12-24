@@ -34,7 +34,7 @@ def test_configs():
 
         for key in CONFIG_DIR.keys():
             if key in ['PIXEL_THRESHOLDS_FILE','PIXEL_PEDESTALS_FILE', 'PIXEL_GAINS_FILE',
-                       'SHUFFLE_THRESHOLDS', 'SHUFFLE_PEDESTALS', 'SHUFFLE_GAINS',
+                       'RECYCLE_THRESHOLDS', 'RECYCLE_PEDESTALS', 'RECYCLE_GAINS',
                        'FARFIELD_PROPERTIES']:
                 # Don't throw an error for optional keys
                 continue

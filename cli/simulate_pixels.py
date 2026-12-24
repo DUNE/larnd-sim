@@ -1128,12 +1128,12 @@ def run_simulation(input_filename,
             RangePop()
 
             pix_per_mod = detector.N_PIXELS[0] * detector.N_PIXELS[1] * 2
-            shuffle_kw = dict(shuffle=True, modulus=pix_per_mod, i=i_mod-1)
+            recycle_kw = dict(recycle=True, modulus=pix_per_mod, offset=i_mod-1)
 
             RangePush("load_pixel_thresholds")
             pixel_thresholds_lut = None
             if pixel_thresholds_file is not None:
-                kw = shuffle_kw if cfg.get('SHUFFLE_THRESHOLDS') else {}
+                kw = recycle_kw if cfg.get('RECYCLE_THRESHOLDS') else {}
                 pixel_thresholds_lut = CudaDict.load(pixel_thresholds_file[i_mod-1], 512,
                                                      name='THRESHOLDS', **kw)
             RangePop()
@@ -1141,7 +1141,7 @@ def run_simulation(input_filename,
             RangePush("load_pixel_gains")
             pixel_gains_lut = None
             if pixel_gains_file is not None:
-                kw = shuffle_kw if cfg.get('SHUFFLE_GAINS') else {}
+                kw = recycle_kw if cfg.get('RECYCLE_GAINS') else {}
                 pixel_gains_lut = CudaDict.load(pixel_gains_file[i_mod-1], 512,
                                                 name='GAINS', **kw)
             RangePop()
@@ -1149,7 +1149,7 @@ def run_simulation(input_filename,
             RangePush("load_pixel_pedestals")
             pixel_pedestals_lut = None
             if pixel_pedestals_file is not None:
-                kw = shuffle_kw if cfg.get('SHUFFLE_PEDESTALS') else {}
+                kw = recycle_kw if cfg.get('RECYCLE_PEDESTALS') else {}
                 pixel_pedestals_lut = CudaDict.load(pixel_pedestals_file[i_mod-1], 512,
                                                     name='PEDESTALS', **kw)
             RangePop()

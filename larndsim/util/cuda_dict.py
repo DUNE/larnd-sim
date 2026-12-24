@@ -88,14 +88,13 @@ class CudaDict(object):
         return exists
 
     @staticmethod
-    def load(filename, tpb, shuffle=False, modulus=None, i=0, name=None):
+    def load(filename, tpb, recycle=False, modulus=None, offset=None, name=None):
         data = cp.load(filename)
         keys = data['keys']
-        if modulus is not None:
-            keys = keys%modulus + i*modulus
+        if recycle:
+            assert (modulus is not None) and (offset is not None)
+            keys = keys%modulus + offset*modulus
         values = data['values']
-        if shuffle is not None:
-            cp.random.shuffle(values)
         default = data['default']
 
         bpg = ceil(len(keys)/tpb)
