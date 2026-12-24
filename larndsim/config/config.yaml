@@ -148,6 +148,10 @@ ndlar_dec2026_lbnf: &ndlar_dec2026_lbnf
     <<: *ndlar_dec2026_template
     SIM_PROPERTIES: NDLAr_LBNF_sim_ffe.yaml
 
+ndlar_dec2026_lbnf_dark: &ndlar_dec2026_lbnf_dark
+    <<: *ndlar_dec2026_lbnf
+    LIGHT_SIMULATED: False
+
 ndlar_dec2026_mpvmpr: &ndlar_dec2026_mpvmpr
     <<: *ndlar_dec2026_template
     SIM_PROPERTIES: singles_sim_ndlar_ffe.yaml
