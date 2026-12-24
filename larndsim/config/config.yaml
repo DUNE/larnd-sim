@@ -122,8 +122,9 @@ ndlar_ffe: &ndlar_ffe
     FARFIELD_PROPERTIES: ff_ndlar.yaml
     RESPONSE: [/dvs_ro/cfs/projectdirs/dune/www/data/2x2/simulation/larndsim_data/pixel_response/response_ndlar_basedOnFSDCube250Vcm_9x9pixel_500Vcm.npz]
     
-ndlar_dec2026_template: &ndlar_dec2026_template
+ndlar_dec2026: &ndlar_dec2026
     DET_PROPERTIES:  ndlar_nov2026.yaml
+    SIM_PROPERTIES: NDLAr_LBNF_sim_ffe.yaml
     FARFIELD_PROPERTIES: ff_ndlar.yaml
     PIXEL_LAYOUT:    [multi_tile_layout-3.0.40_NDLArModule_v3.yaml]
     PIXEL_LAYOUT_ID: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -144,16 +145,12 @@ ndlar_dec2026_template: &ndlar_dec2026_template
     LIGHT_SIMULATED: True
     MOD2MOD_VARIATION: True
 
-ndlar_dec2026_lbnf: &ndlar_dec2026_lbnf
-    <<: *ndlar_dec2026_template
-    SIM_PROPERTIES: NDLAr_LBNF_sim_ffe.yaml
-
-ndlar_dec2026_lbnf_dark: &ndlar_dec2026_lbnf_dark
-    <<: *ndlar_dec2026_lbnf
+ndlar_dec2026_dark: &ndlar_dec2026_dark
+    <<: *ndlar_dec2026
     LIGHT_SIMULATED: False
 
 ndlar_dec2026_mpvmpr: &ndlar_dec2026_mpvmpr
-    <<: *ndlar_dec2026_template
+    <<: *ndlar_dec2026
     SIM_PROPERTIES: singles_sim_ndlar_ffe.yaml
 
 ndlar_mpvmpr:
