@@ -32,6 +32,9 @@ THRESHOLDS_SPREAD = 1000. # e-
 PEDESTALS_MEAN = 979. # mV
 PEDESTALS_SPREAD = 19. # mV
 
+GAINS_MEAN = 4.00e-3 # mV/e-
+GAINS_SPREAD = 0.05 * GAINS_MEAN
+
 # %%
 RNG = np.random.default_rng()
 
@@ -52,6 +55,9 @@ gen_to('../larndsim/bin/thresholds_ndlar_nov2026.npz',
 
 gen_to('../larndsim/bin/pedestals_ndlar_nov2026.npz',
        PEDESTALS_MEAN, PEDESTALS_SPREAD)
+
+gen_to('../larndsim/bin/gains_ndlar_nov2026.npz',
+       GAINS_MEAN, GAINS_SPREAD)
 
 # %%
 def plot(path):
@@ -74,3 +80,6 @@ plot('../larndsim/bin/thresholds_ndlar_nov2026.npz')
 
 # %%
 plot('../larndsim/bin/pedestals_ndlar_nov2026.npz')
+
+# %%
+plot('../larndsim/bin/gains_ndlar_nov2026.npz')
