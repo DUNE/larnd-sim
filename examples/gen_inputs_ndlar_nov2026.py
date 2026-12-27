@@ -35,6 +35,9 @@ PEDESTALS_SPREAD = 19. # mV
 GAINS_MEAN = 4.00e-3 # mV/e-
 GAINS_SPREAD = 0.05 * GAINS_MEAN
 
+RESET_NOISE_MEAN = 900 # e-
+RESET_NOISE_SPREAD = 100 # e-
+
 # %%
 RNG = np.random.default_rng()
 
@@ -58,6 +61,9 @@ gen_to('../larndsim/bin/pedestals_ndlar_nov2026.npz',
 
 gen_to('../larndsim/bin/gains_ndlar_nov2026.npz',
        GAINS_MEAN, GAINS_SPREAD)
+
+gen_to('../larndsim/bin/reset_noise_ndlar_nov2026.npz',
+       RESET_NOISE_MEAN, RESET_NOISE_SPREAD)
 
 # %%
 def plot(path):
@@ -83,3 +89,15 @@ plot('../larndsim/bin/pedestals_ndlar_nov2026.npz')
 
 # %%
 plot('../larndsim/bin/gains_ndlar_nov2026.npz')
+
+# %%
+plot('../larndsim/bin/reset_noise_ndlar_nov2026.npz')
+
+# %%
+for thing in ['thresholds', 'pedestals', 'gains', 'reset_noise']:
+    with np.load(f'../larndsim/bin/{thing}_ndlar_nov2026.npz') as f:
+        vals = f['values'][:]
+    if np.any(vals < 0):
+        print(f'Negative values: {thing}!')
+    else:
+        print(f'All good: {thing}')
